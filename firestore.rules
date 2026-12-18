@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategoryKey(cat) {
+      return cat is string && cat in [
+        'HISTORY', 'GEOGRAPHY', 'FOOTBALL', 'MUSIC',
+        'ENTERTAINMENT', 'CULTURE', 'GENERAL', 'DAILY'
+      ];
+    }
+
+    function isValidSessionCategoryKey(cat) {
+      return cat is string && cat in [
+        'ALL', 'HISTORY', 'GEOGRAPHY', 'FOOTBALL', 'MUSIC',
+        'ENTERTAINMENT', 'CULTURE', 'GENERAL', 'DAILY'
+      ];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 100000000 &&
+             data.highScore is int && data.highScore >= 0 && data.highScore <= 1000000 &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000 &&
+             data.totalCorrect is int && data.totalCorrect >= 0 && data.totalCorrect <= 10000000 &&
+             data.totalAnswered is int && data.totalAnswered >= 0 && data.totalAnswered <= 10000000 &&
+             data.totalCorrect <= data.totalAnswered &&
+             data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 1000 &&
+             data.dailyChallengesCompleted is int && data.dailyChallengesCompleted >= 0 && data.dailyChallengesCompleted <= 100000 &&
+             (!('lastDailyDate' in data) || (data.lastDailyDate is string && data.lastDailyDate.size() >= 8 && data.lastDailyDate.size() <= 20));
+    }
+
+    function isValidCategoryStat(data) {
+      return isValidCategoryKey(data.categoryId) &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 1000000 &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000 &&
+             data.totalCorrect is int && data.totalCorrect >= 0 && data.totalCorrect <= 10000000 &&
+             data.totalAnswered is int && data.totalAnswered >= 0 && data.totalAnswered <= 10000000 &&
+             data.totalCorrect <= data.totalAnswered &&
+             data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 1000;
+    }
+
+    function isValidGameSession(data) {
+      return data.mode is string &&
+             data.mode in ['QUICK_PLAY', 'CATEGORY', 'DAILY_CHALLENGE'] &&
+             isValidSessionCategoryKey(data.categoryId) &&
+             data.score is int && data.score >= 0 && data.score <= 1000000 &&
+             data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 20 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 20 &&
+             data.correctCount <= data.totalQuestions &&
+             data.maxStreak is int && data.maxStreak >= 0 && data.maxStreak <= data.totalQuestions &&
+             data.avgTimeLeftSec is number && data.avgTimeLeftSec >= 0.0 && data.avgTimeLeftSec <= 30.0 &&
+             (!('dailyDateKey' in data) || (data.dailyDateKey is string && data.dailyDateKey.size() >= 8 && data.dailyDateKey.size() <= 20));
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'totalScore', 'highScore',
+                         'gamesPlayed', 'totalCorrect', 'totalAnswered',
+                         'bestStreak', 'dailyChallengesCompleted', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'totalScore', 'highScore',
+                         'gamesPlayed', 'totalCorrect', 'totalAnswered',
+                         'bestStreak', 'dailyChallengesCompleted', 'lastDailyDate',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'totalScore', 'highScore', 'gamesPlayed',
+                         'totalCorrect', 'totalAnswered', 'bestStreak',
+                         'dailyChallengesCompleted', 'lastDailyDate', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /category_stats/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(categoryId) &&
+                         incoming().categoryId == categoryId &&
+                         incoming().keys().hasAll([
+                           'categoryId', 'bestScore', 'gamesPlayed',
+                           'totalCorrect', 'totalAnswered', 'bestStreak',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'categoryId', 'bestScore', 'gamesPlayed',
+                           'totalCorrect', 'totalAnswered', 'bestStreak',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidCategoryStat(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(categoryId) &&
+                         isValidCategoryStat(incoming()) &&
+                         incoming().categoryId == existing().categoryId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'bestScore', 'gamesPlayed', 'totalCorrect',
+                           'totalAnswered', 'bestStreak', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(categoryId);
+      }
+
+      match /game_sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().keys().hasAll([
+                           'mode', 'categoryId', 'score', 'correctCount',
+                           'totalQuestions', 'maxStreak', 'avgTimeLeftSec', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'mode', 'categoryId', 'score', 'correctCount',
+                           'totalQuestions', 'maxStreak', 'avgTimeLeftSec',
+                           'dailyDateKey', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         isValidGameSession(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">AfriQuiz</string>
+    <string name="tagline">Explore Africa, One Question at a Time</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_scores">Scores</string>
+    <string name="quick_play">Quick Play</string>
+    <string name="daily_challenge">Daily Challenge</string>
+    <string name="categories_title">Explore Categories</string>
+    <string name="your_scores">Your Progress</string>
+    <string name="scoring_rules_title">How Scoring Works</string>
+    <string name="next_question">Next Question</string>
+    <string name="see_results">See Results</string>
+    <string name="play_again">Play Again</string>
+    <string name="back_home">Back to Home</string>
+</resources>

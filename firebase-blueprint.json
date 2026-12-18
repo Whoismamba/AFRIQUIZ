@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile and cumulative trivia statistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "totalScore": { "type": "integer", "description": "Cumulative trivia points earned." },
+        "highScore": { "type": "integer", "description": "Highest single-session score." },
+        "gamesPlayed": { "type": "integer", "description": "Total completed trivia rounds." },
+        "totalCorrect": { "type": "integer", "description": "Total correctly answered questions." },
+        "totalAnswered": { "type": "integer", "description": "Total answered questions." },
+        "bestStreak": { "type": "integer", "description": "Longest consecutive correct answer streak." },
+        "dailyChallengesCompleted": { "type": "integer", "description": "Number of daily challenges completed." },
+        "lastDailyDate": { "type": "string", "description": "ISO date string (YYYY-MM-DD) of last completed daily challenge." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "totalScore",
+        "highScore",
+        "gamesPlayed",
+        "totalCorrect",
+        "totalAnswered",
+        "bestStreak",
+        "dailyChallengesCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CategoryStat": {
+      "title": "CategoryStat",
+      "description": "Per-category high score and accuracy statistics for a player.",
+      "type": "object",
+      "properties": {
+        "categoryId": {
+          "type": "string",
+          "enum": ["HISTORY", "GEOGRAPHY", "FOOTBALL", "MUSIC", "ENTERTAINMENT", "CULTURE", "GENERAL", "DAILY"]
+        },
+        "bestScore": { "type": "integer" },
+        "gamesPlayed": { "type": "integer" },
+        "totalCorrect": { "type": "integer" },
+        "totalAnswered": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "categoryId",
+        "bestScore",
+        "gamesPlayed",
+        "totalCorrect",
+        "totalAnswered",
+        "bestStreak",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Immutable record of a completed trivia round.",
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string", "enum": ["QUICK_PLAY", "CATEGORY", "DAILY_CHALLENGE"] },
+        "categoryId": {
+          "type": "string",
+          "enum": ["ALL", "HISTORY", "GEOGRAPHY", "FOOTBALL", "MUSIC", "ENTERTAINMENT", "CULTURE", "GENERAL", "DAILY"]
+        },
+        "score": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "maxStreak": { "type": "integer" },
+        "avgTimeLeftSec": { "type": "number" },
+        "dailyDateKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "mode",
+        "categoryId",
+        "score",
+        "correctCount",
+        "totalQuestions",
+        "maxStreak",
+        "avgTimeLeftSec",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Player profile and aggregate trivia statistics."
+    },
+    "/users/{userId}/category_stats/{categoryId}": {
+      "schema": { "$ref": "#/entities/CategoryStat" },
+      "description": "Player high scores and accuracy broken down by trivia category."
+    },
+    "/users/{userId}/game_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "Completed trivia round results for recent history."
+    }
+  }
+}

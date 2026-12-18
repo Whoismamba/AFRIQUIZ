@@ -1,0 +1,6 @@
+{
+  "name": "AfriQuiz",
+  "description": "African trivia game with daily challenges, seven rich categories, streak bonuses, and cloud-saved high scores and stats.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
